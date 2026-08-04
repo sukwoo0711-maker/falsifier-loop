@@ -1,0 +1,15 @@
+# scan_secrets.py exceptions.
+#
+#   path|rule-id|fragment    allow in that one file  (prefer this)
+#   rule-id|fragment         allow everywhere        (use sparingly)
+#
+# Add an entry only after confirming the match is genuinely harmless, and scope
+# it to a path whenever you can. Never disable a rule to make the scan pass --
+# the scan is the control, not the obstacle.
+
+# SECURITY.md documents which markings the scanner looks for, so it necessarily
+# contains them. Scoped to that file only.
+docs/SECURITY.md|confidential|confidential
+docs/SECURITY.md|confidential|대외비
+docs/SECURITY.md|confidential|사내한
+docs/SECURITY.md|confidential|기밀

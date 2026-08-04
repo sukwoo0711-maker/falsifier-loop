@@ -1,0 +1,19 @@
+# Company assets -- never commit
+guards.json
+*.jsonl
+goldset/data/
+runs/
+
+# Real logs and firmware must live outside this tree
+*.csv
+*.log
+*.dat
+*.c
+*.h
+!tests/**/*.c
+!tests/**/*.h
+
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/

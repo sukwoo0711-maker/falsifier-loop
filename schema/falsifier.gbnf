@@ -1,0 +1,72 @@
+# GBNF grammar constraining a local model's step-F output.
+#
+# Why a grammar and not a prompt instruction: unconstrained "reply in JSON"
+# compliance on a small local model is unreliable enough that the ledger fills
+# with parse failures; grammar-constrained decoding makes malformed output
+# structurally impossible. This costs the model nothing in reasoning -- it only
+# removes the ways it can garble the envelope.
+#
+# Usage (llama.cpp): --grammar-file schema/falsifier.gbnf
+#
+# The grammar guarantees shape only. Semantics -- does this column exist, is
+# this test a duplicate, is the window causally safe -- are checked by
+# core/slots.py after parsing. Never relax those checks because the grammar
+# passed.
+
+root         ::= "{" ws "\"proposals\"" ws ":" ws proposals ws "}"
+proposals    ::= "[" ws proposal (ws "," ws proposal)* ws "]"
+
+proposal     ::= "{" ws
+                 "\"claim\"" ws ":" ws string ws "," ws
+                 "\"axis\"" ws ":" ws axis ws "," ws
+                 "\"falsifier\"" ws ":" ws falsifier ws
+                 "}"
+
+# Structural diversity is forced here rather than hoped for in the prompt.
+axis         ::= "\"sensor\"" | "\"actuator\"" | "\"control_logic\"" | "\"environment\""
+
+falsifier    ::= "{" ws
+                 "\"atoms\"" ws ":" ws atoms ws "," ws
+                 "\"kills_if\"" ws ":" ws boolean ws
+                 "}"
+
+# One to four atoms. The cap is enforced again in slots.py: a longer conjunction
+# is specific enough to fit any group it was written for.
+atoms        ::= "[" ws atom (ws "," ws atom)* ws "]"
+
+atom         ::= "{" ws
+                 "\"column\"" ws ":" ws string ws "," ws
+                 "\"window\"" ws ":" ws window ws "," ws
+                 "\"agg\"" ws ":" ws agg ws "," ws
+                 "\"op\"" ws ":" ws op ws "," ws
+                 "\"threshold\"" ws ":" ws threshold ws
+                 "}"
+
+# anchor="error" with a non-positive end is the only causally safe default.
+# "cycle" is deliberately absent from this grammar: a whole-cycle window can
+# confirm the consequence of a fault as its cause, so it must be added by a
+# human editing the ledger, never proposed by a model.
+window       ::= error_window | phase_window
+
+error_window ::= "{" ws "\"anchor\"" ws ":" ws "\"error\"" ws "," ws
+                 "\"start\"" ws ":" ws negnumber ws "," ws
+                 "\"end\"" ws ":" ws nonposnumber ws "}"
+
+phase_window ::= "{" ws "\"anchor\"" ws ":" ws "\"phase\"" ws "," ws
+                 "\"phase\"" ws ":" ws string ws "}"
+
+agg          ::= "\"min\"" | "\"max\"" | "\"mean\"" | "\"last\"" | "\"first\""
+               | "\"slope\"" | "\"count_true\"" | "\"delta\""
+
+op           ::= "\"gt\"" | "\"lt\"" | "\"ge\"" | "\"le\"" | "\"eq\""
+               | "\"outside\"" | "\"inside\""
+
+threshold    ::= number | interval
+interval     ::= "[" ws number ws "," ws number ws "]"
+
+string       ::= "\"" ([^"\\] | "\\" ["\\/bfnrt])* "\""
+boolean      ::= "true" | "false"
+number       ::= "-"? ("0" | [1-9] [0-9]*) ("." [0-9]+)?
+negnumber    ::= "-" ("0" | [1-9] [0-9]*) ("." [0-9]+)?
+nonposnumber ::= "0" | negnumber
+ws           ::= [ \t\n]*
